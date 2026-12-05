@@ -1,0 +1,108 @@
+// Modelo de datos del portal inmobiliario.
+// SQLite en local. Para migrar a PostgreSQL/Supabase basta con cambiar
+// `provider = "postgresql"` y la variable DATABASE_URL.
+// Los valores tipo "enum" se guardan como texto y se validan con Zod
+// (ver src/lib/constants.ts) para que el esquema sea portable.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         String    @default("NEGOCIO") // ADMIN | NEGOCIO
+  businessId   String?
+  business     Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+}
+
+model Business {
+  id          String     @id @default(cuid())
+  name        String
+  logo        String?
+  whatsapp    String // formato internacional, ej. 573001234567
+  phone       String?
+  email       String?
+  address     String?
+  city        String?
+  description String?
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  users       User[]
+  properties  Property[]
+  leads       Lead[]
+}
+
+model Property {
+  id           Int             @id @default(autoincrement())
+  code         String          @unique // MC-000123
+  title        String
+  description  String
+  type         String // CASA | APARTAMENTO | OFICINA | LOCAL | BODEGA | LOTE | FINCA
+  operation    String // VENTA | ARRIENDO
+  price        Float // COP
+  adminFee     Float?
+  builtArea    Float?
+  privateArea  Float?
+  bedrooms     Int             @default(0)
+  bathrooms    Int             @default(0)
+  parking      Int             @default(0)
+  stratum      Int?
+  floor        Int?
+  age          Int?
+  city         String
+  neighborhood String
+  address      String?
+  latitude     Float?
+  longitude    Float?
+  status       String          @default("BORRADOR") // BORRADOR | PUBLICADA | PAUSADA | VENDIDA
+  featured     Boolean         @default(false)
+  businessId   String
+  business     Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  images       PropertyImage[]
+  amenities    Amenity[]
+  leads        Lead[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([status, city, operation, type])
+  @@index([businessId])
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId Int
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  url        String
+  order      Int      @default(0)
+  isCover    Boolean  @default(false)
+}
+
+model Amenity {
+  id         String     @id @default(cuid())
+  name       String     @unique
+  properties Property[]
+}
+
+model Lead {
+  id         String   @id @default(cuid())
+  propertyId Int
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name       String?
+  phone      String?
+  message    String?
+  source     String   @default("WHATSAPP") // WHATSAPP | FORMULARIO
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, createdAt])
+}
