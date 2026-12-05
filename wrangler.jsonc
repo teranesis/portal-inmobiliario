@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Debe coincidir con el nombre del Worker en Cloudflare
+  "name": "portal-inmobiliario",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "portal-inmobiliario"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  // Variables públicas. AUTH_SECRET va como *secreto* en el panel de Cloudflare, no aquí.
+  "vars": {
+    "AUTH_TRUST_HOST": "true",
+    "DATABASE_URL": "file:./dev.db"
+  },
+  // Base de datos (en local se usa prisma/dev.db)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "portal-inmobiliario",
+      "database_id": "aecf82e9-a271-4e9e-8763-35d7bfc882f5",
+      "migrations_dir": "prisma/d1-migrations"
+    }
+  ],
+  // Fotos y logos (en local se usa public/uploads)
+  "kv_namespaces": [
+    {
+      "binding": "MEDIA",
+      "id": "9650b6df09c84de68ca5905d5eccbd7d"
+    }
+  ]
+}

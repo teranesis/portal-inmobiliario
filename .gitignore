@@ -4,6 +4,11 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
+# Cloudflare / OpenNext
+.open-next/
+.wrangler/
+.dev.vars
+
 # Variables de entorno y base de datos local
 .env
 prisma/dev.db

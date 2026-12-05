@@ -120,13 +120,43 @@ Para restaurar, vuelve a copiar `dev.db` a `prisma\` y la carpeta `uploads` a `p
 - **Mapas:** usan OpenStreetMap y necesitan conexión a internet para cargar.
 - **Contraseñas:** se guardan cifradas con bcrypt (librería `bcryptjs`, que no necesita compilación en Windows).
 
-## 9. Migrar a la nube más adelante
+## 9. Publicación en Cloudflare Workers
 
-1. Crear un proyecto en Supabase (PostgreSQL).
-2. En `prisma/schema.prisma` cambiar `provider = "sqlite"` por `provider = "postgresql"` y poner la URL de Supabase en `DATABASE_URL`.
-3. Borrar la carpeta `prisma/migrations` y ejecutar `npx prisma migrate dev --name init`.
-4. Mover la subida de fotos (`src/lib/uploads.ts`) a Supabase Storage.
-5. Desplegar en Vercel y configurar ahí `DATABASE_URL` y `AUTH_SECRET`.
+El mismo código funciona en local y en Cloudflare. El portal detecta dónde corre:
+
+| | Local (`npm run dev`) | Cloudflare Workers |
+|---|---|---|
+| Base de datos | SQLite `prisma/dev.db` | D1 `portal-inmobiliario` (binding `DB`) |
+| Fotos y logos | `public/uploads/` → `/uploads/...` | Workers KV `portal-inmobiliario-media` (binding `MEDIA`) → `/media/...` |
+| Adaptador | — | OpenNext (`@opennextjs/cloudflare`) |
+
+Archivos relacionados: `wrangler.jsonc`, `open-next.config.ts`, `src/lib/cloudflare.ts`, `src/lib/prisma.ts`, `src/lib/uploads.ts`, `src/app/media/[...key]/route.ts` y `prisma/d1-migrations/`.
+
+### Despliegue automático desde GitHub (Workers Builds)
+
+En el panel de Cloudflare → **Workers & Pages** → **Create** → **Import a repository**, elige este repositorio y usa:
+
+- **Project name:** `portal-inmobiliario` (debe coincidir con `name` en `wrangler.jsonc`)
+- **Build command:** `npm run cf:tools && npm run cf:build`
+- **Deploy command:** `npm run cf:deploy`
+
+Después, en el Worker → **Settings** → **Variables and Secrets**, agrega el secreto **`AUTH_SECRET`** (tipo *Secret*). Cada `git push` a `main` vuelve a publicar el portal.
+
+### Cambios en la base de datos
+
+Si modificas `prisma/schema.prisma`, crea una nueva migración SQL en `prisma/d1-migrations/` (por ejemplo `0002_...sql`) con:
+
+```powershell
+npx prisma migrate diff --from-local-d1 --to-schema-datamodel prisma/schema.prisma --script
+```
+
+y aplícala con `npm run cf:tools` y luego `npm run cf:migrate` (requiere `npx wrangler login`).
+
+### Notas
+
+- **Plan:** el Worker comprimido pesa ~2,3 MB, por debajo del límite de 3 MB del plan gratuito. El plan gratuito permite 10 ms de CPU por petición. Iniciar sesión (bcrypt) puede superarlo en algunos casos. Si en *Metrics* ves errores *Exceeded CPU*, el plan Workers Paid (US$5/mes) lo resuelve.
+- **Fotos:** se guardan en KV, que no requiere tarjeta. Si más adelante activas R2, se puede cambiar el almacenamiento en `src/lib/uploads.ts`.
+- **Datos:** la base de D1 empieza solo con el administrador y las amenidades. Los datos de prueba (`npm run seed`) son solo para local.
 
 ## Estructura
 

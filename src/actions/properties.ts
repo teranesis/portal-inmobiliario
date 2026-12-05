@@ -1,13 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { randomUUID } from "crypto";
-import { copyFile } from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/prisma";
 import { isAdmin, propertyScope, requireUser, type SessionUser } from "@/lib/session";
 import { propertySchema, statusSchema } from "@/lib/validations";
-import { deleteImage, saveImage, validateImage } from "@/lib/uploads";
+import { copyImage, deleteImage, saveImage, validateImage } from "@/lib/uploads";
+
+const randomUUID = () => globalThis.crypto.randomUUID();
 import { propertyCode } from "@/lib/utils";
 
 export type ActionResult =
@@ -198,18 +197,9 @@ export async function duplicateProperty(id: number): Promise<ActionResult> {
   await prisma.property.update({ where: { id: copy.id }, data: { code: propertyCode(copy.id) } });
 
   // Copiar los archivos de las fotos para que cada propiedad tenga los suyos
-  const uploads = path.join(process.cwd(), "public", "uploads");
   for (const img of images) {
-    let url = img.url;
-    if (url.startsWith("/uploads/")) {
-      const name = `${randomUUID()}${path.extname(url)}`;
-      try {
-        await copyFile(path.join(uploads, path.basename(url)), path.join(uploads, name));
-        url = `/uploads/${name}`;
-      } catch {
-        continue;
-      }
-    }
+    const url = await copyImage(img.url);
+    if (!url) continue;
     await prisma.propertyImage.create({ data: { propertyId: copy.id, url, order: img.order, isCover: img.isCover } });
   }
 

@@ -5,7 +5,9 @@
 // (ver src/lib/constants.ts) para que el esquema sea portable.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // driverAdapters: permite usar Cloudflare D1 en producción (ver src/lib/prisma.ts)
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {
